@@ -1,1 +1,57 @@
+name: Build VPK
 
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+# Aynı dalda yeni bir değişiklik gelirse eski, hâlâ çalışan derlemeyi iptal et.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # VitaSDK sıfırdan derlendiği için 45 dakika yetmeyebiliyor.
+    timeout-minutes: 240
+    env:
+      VITASDK: /usr/local/vitasdk
+    steps:
+      - uses: actions/checkout@v4
+
+      # Önce bilgisayarda test: Vita SDK kurulmadan hata varsa en başta görünür.
+      - name: Host tests
+        run: |
+          gcc -std=gnu11 -Wall -Wextra -Isrc src/log.c src/gamedata.c tests/test_gamedata.c -o /tmp/test_gamedata
+          /tmp/test_gamedata
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y make git cmake python3 curl bzip2 xz-utils \
+            autoconf automake bison flex libtool texinfo pkg-config \
+            libgmp-dev libmpfr-dev libmpc-dev zlib1g-dev
+
+      - name: Install VitaSDK
+        run: |
+          sudo mkdir -p "$VITASDK"
+          sudo chown "$(id -un)" "$VITASDK"
+          export PATH="$VITASDK/bin:$PATH"
+          git clone --depth 1 https://github.com/vitasdk/vdpm
+          cd vdpm
+          ./bootstrap-vitasdk.sh
+          ./install-all.sh
+
+      - name: Build VPK
+        run: |
+          export PATH="$VITASDK/bin:$PATH"
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel
+
+      - name: Upload VPK
+        uses: actions/upload-artifact@v4
+        with:
+          name: HeroesVita-vpk
+          path: build/HeroesVita.vpk
+          if-no-files-found: error
