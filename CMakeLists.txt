@@ -10,7 +10,7 @@ if(NOT DEFINED CMAKE_TOOLCHAIN_FILE)
 endif()
 
 project(HeroesVita C)
-include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
+include("$ENV{VITASDK}/share/vita.cmake")
 
 set(VITA_APP_NAME "Heroes Vita")
 set(VITA_TITLEID  "SHVT00001")
